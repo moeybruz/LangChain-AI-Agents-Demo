@@ -36,6 +36,14 @@ def square_root(number: float) -> str:
         return "Error: Cannot calculate the square root of a negative number."
     return str(math.sqrt(number))
 
+@mcp.tool()
+def area_of_rectangle(width: float, height: float) -> str:
+    """Calculates the area of a rectangle given its width and height."""
+    if width < 0 or height < 0:
+        return "Error: Width and height must be non-negative."
+    area = width * height
+    return str(area)
+
 
 # Start the server
 if __name__ == "__main__":
