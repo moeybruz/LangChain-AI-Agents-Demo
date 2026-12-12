@@ -1,15 +1,21 @@
-import asyncio
 import os
+import asyncio
+from dotenv import load_dotenv
 import sys
 import warnings
+warnings.filterwarnings("ignore", category=UserWarning)
+load_dotenv()
 
-from dotenv import load_dotenv
+# ─────────────────────────────────────────────
+# STEP 1: Initialize the Model & Define Your Tools
+# ─────────────────────────────────────────────
+
+
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
-warnings.filterwarnings("ignore", category=UserWarning)
-load_dotenv()
+
 
 
 def extract_text(content) -> str:
@@ -25,8 +31,14 @@ def extract_text(content) -> str:
 
 
 async def main() -> None:
-    # model = init_chat_model("google_genai:gemini-3.5-flash", temperature=0)
-    model = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0)
+    model = init_chat_model("google_genai:gemini-3.5-flash", temperature=0)
+    # model = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0)
+    
+
+    # ─────────────────────────────────────────
+    # Connect to the MCP Server
+    # ─────────────────────────────────────────
+
     current_dir = os.path.dirname(os.path.abspath(__file__))
     server_path = os.path.join(current_dir, "mcp_math_server.py")
 
@@ -40,41 +52,64 @@ async def main() -> None:
         }
     )
 
+    # ─────────────────────────────────────────
+    # Discover Tools from the MCP Server
+    # ─────────────────────────────────────────
     tools = await client.get_tools()
 
     print("=" * 55)
-    print("  MCP Agent — Tools discovered from MCP Server")
+    print("  🔌 MCP Agent — Tools discovered from MCP Server")
     print("=" * 55)
-    print(f"\nFound {len(tools)} tools from MCP server:\n")
+    print(f"\n📋 Found {len(tools)} tools from MCP server:\n")
     for t in tools:
-        print(f"  - {t.name}: {t.description[:60]}...")
+        print(f"  🔧 {t.name}: {t.description[:60]}...")
     print()
+
+    # ─────────────────────────────────────────
+    # STEP 2: Create the Agent
+    # ─────────────────────────────────────────
 
     agent = create_agent(model, tools=tools)
 
+
+    # ─────────────────────────────────────────
+    # STEP 3: Run the Agent
+    # ─────────────────────────────────────────
+
     async def run_agent(question: str) -> None:
-        print(f"Question: {question}")
+        print(f"🧑 User: {question}")
+        print("-" * 50)
+
         results = await agent.ainvoke(
-            {"messages": [{"role": "user", "content": question}]}
+            {"messages": [("user", question)]}
         )
         for msg in results["messages"]:
             if msg.type == "human":
                 continue
             elif msg.type == "ai":
-                if getattr(msg, "tool_calls", None):
+                if msg.tool_calls:
                     for tc in msg.tool_calls:
-                        print(f"  Agent thinks -> calling: {tc['name']}({tc['args']})")
-                text = extract_text(msg.content)
-                if text:
-                    print(f"  Agent answer -> {text}")
+                        print(f"🤖 Agent thinks → calling: {tc['name']}({tc['args']})")
+            elif msg.content:
+                    print(f"🤖 Agent answer: {msg.content}")
             elif msg.type == "tool":
-                print(f"  Tool result ({msg.name}): {extract_text(msg.content)}")
+                # Extract clean result from MCP tool response
+                content = msg.content
+                # MCP returns structured content as a list of dicts
+                # e.g. [{'type': 'text', 'text': '120.0', ...}]
+                # Extract just the text value for clean display
+                if isinstance(content, list):
+                    texts = [item["text"] for item in content if isinstance(item, dict) and "text" in item]
+                    content = ", ".join(texts) if texts else str(content)
+                print(f"🔧 Tool result: {content}")
 
         print("-" * 55)
         print()
 
-## TEST CASES
-## Test the agent with some questions (add 15 second delay between each question to allow for tool calls to complete)
+# ─────────────────────────────────────────
+# STEP 4: Run tests
+# Test the agent with some questions (add 15 second delay between each question to allow for tool calls to complete)
+# ─────────────────────────────────────────
     await run_agent("What is 42 + 58?")
     await asyncio.sleep(15)
 
