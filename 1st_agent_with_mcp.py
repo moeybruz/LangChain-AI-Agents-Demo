@@ -31,8 +31,8 @@ def extract_text(content) -> str:
 
 
 async def main() -> None:
-    model = init_chat_model("google_genai:gemini-3.5-flash", temperature=0)
-    # model = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0)
+    # model = init_chat_model("google_genai:gemini-3.5-flash", temperature=0)
+    model = init_chat_model("google_genai:gemini-3.5-flash-lite", temperature=0)
     
 
     # ─────────────────────────────────────────
@@ -48,7 +48,21 @@ async def main() -> None:
                 "command": sys.executable,
                 "args": [server_path],
                 "transport": "stdio",
-            }
+            },
+            # ── Example of MORE tools? Just add more servers! ──
+            # No code changes to the agent logic needed.
+            #
+            # "github": {
+            #     "command": "npx",
+            #     "args": ["-y", "@modelcontextprotocol/server-github"],
+            #     "transport": "stdio",
+            #     "env": {"GITHUB_TOKEN": os.getenv("GITHUB_TOKEN")},
+            # },
+            #
+            # "weather": {
+            #     "url": "http://localhost:8000/mcp",
+            #     "transport": "http",       # Remote server
+            # },
         }
     )
 
@@ -69,8 +83,16 @@ async def main() -> None:
     # STEP 2: Create the Agent
     # ─────────────────────────────────────────
 
-    agent = create_agent(model, tools=tools)
-
+    # agent = create_agent(model, tools=tools)
+    agent = create_agent(
+        model,
+        tools=tools,
+        system_prompt=(
+            "Use the provided math tools when needed. "
+            "If a tool returns an error or cannot complete a calculation, "
+            "always explain the error clearly in your final response."
+        ),
+    )
 
     # ─────────────────────────────────────────
     # STEP 3: Run the Agent
@@ -111,16 +133,16 @@ async def main() -> None:
 # Test the agent with some questions (add 15 second delay between each question to allow for tool calls to complete)
 # ─────────────────────────────────────────
     await run_agent("What is 42 + 58?")
-    await asyncio.sleep(15)
+    await asyncio.sleep(10)
 
     await run_agent("What is 15 multiplied by 8, then divide by 3?")
-    await asyncio.sleep(15)
+    await asyncio.sleep(10)
 
     await run_agent(
         "I have a rectangle with width 12 and height 7. "
         "What is its area, and what is the square root of that area?"
     )
-    await asyncio.sleep(15)
+    await asyncio.sleep(10)
 
     await run_agent("What is 100 divided by 0?")
 
